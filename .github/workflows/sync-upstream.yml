@@ -1,0 +1,148 @@
+# Keeps the fork in step with google/osv-scalibr. See README.md.
+name: Sync upstream
+
+on:
+  schedule:
+    - cron: "17 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: sync-upstream
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Get a token for the fork bot
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          app-id: ${{ vars.FORK_BOT_APP_ID }}
+          private-key: ${{ secrets.FORK_BOT_PRIVATE_KEY }}
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          token: ${{ steps.token.outputs.token }}
+
+      - name: Configure git
+        env:
+          APP_SLUG: ${{ steps.token.outputs.app-slug }}
+        run: |
+          git config user.name "${APP_SLUG}[bot]"
+          git config user.email "${APP_SLUG}[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/google/osv-scalibr.git
+
+      - name: Mirror upstream main and release tags
+        run: |
+          git fetch --no-tags upstream main
+          git fetch --no-tags upstream 'refs/tags/v*:refs/tags/v*'
+          # Fast-forward only: the main ruleset rejects anything else.
+          git push origin refs/remotes/upstream/main:refs/heads/main
+          mapfile -t releases < <(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$')
+          git push origin "${releases[@]/#/refs/tags/}"
+
+      - name: Open a rebase pull request for a new upstream release
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+        run: |
+          set -euo pipefail
+          latest=$(git tag -l 'v*' | grep -E '^v[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -n1)
+          git fetch origin '+refs/heads/emendo/*:refs/remotes/origin/emendo/*' '+refs/heads/rebase/*:refs/remotes/origin/rebase/*'
+
+          if git show-ref --quiet "refs/remotes/origin/emendo/$latest"; then
+            echo "emendo/$latest already exists; nothing to do."
+            exit 0
+          fi
+          if git show-ref --quiet "refs/remotes/origin/rebase/$latest"; then
+            echo "rebase/$latest already exists; a rebase pull request is in progress."
+            exit 0
+          fi
+
+          # The series comes from the newest emendo/* branch that carries patches.
+          # A branch whose rebase pull request is still open is plain upstream,
+          # and must not be mistaken for "every patch was merged upstream".
+          current=""
+          for b in $(git for-each-ref --format='%(refname:lstrip=3)' 'refs/remotes/origin/emendo/v*' | sort -rV); do
+            t=${b#emendo/}
+            if git rev-parse --quiet --verify "refs/tags/$t" >/dev/null &&
+              [ "$(git rev-list --count "$t..origin/$b")" -gt 0 ]; then
+              current=$b
+              break
+            fi
+          done
+          if [ -z "$current" ]; then
+            echo "::error::no emendo/v* branch carries a patch series"
+            exit 1
+          fi
+          base_tag=${current#emendo/}
+          mapfile -t series < <(git rev-list --reverse "$base_tag..origin/$current")
+
+          git switch --quiet -c "rebase/$latest" "$latest"
+          applied=() dropped=() pending=()
+          for c in "${series[@]}"; do
+            if [ ${#pending[@]} -gt 0 ]; then
+              pending+=("$c")
+              continue
+            fi
+            before=$(git rev-parse HEAD)
+            if git cherry-pick --empty=drop "$c" >/dev/null 2>&1; then
+              if [ "$(git rev-parse HEAD)" = "$before" ]; then
+                dropped+=("$c")
+              else
+                applied+=("$c")
+              fi
+            else
+              git cherry-pick --abort
+              pending+=("$c")
+            fi
+          done
+
+          git push origin "$(git rev-parse "$latest^{commit}"):refs/heads/emendo/$latest"
+
+          if [ ${#applied[@]} -eq 0 ] && [ ${#pending[@]} -eq 0 ]; then
+            echo "::warning::every patch of $current is merged upstream; emendo/$latest is plain upstream."
+            exit 0
+          fi
+
+          # GitHub refuses a pull request with no commits, which is the case when
+          # the very first patch conflicts.
+          placeholder=""
+          if [ ${#applied[@]} -eq 0 ]; then
+            git commit --quiet --allow-empty -m "Placeholder: the Emendo patch series does not apply to $latest"
+            placeholder=$(git rev-parse --short HEAD)
+          fi
+
+          git push origin "rebase/$latest"
+
+          list() { for c in "$@"; do echo "- \`$(git log -1 --format='%h %s' "$c")\`"; done; }
+          {
+            echo "Rebases the patch series of \`$current\` onto upstream \`$latest\`."
+            echo
+            echo "**Applied (${#applied[@]})**"; list "${applied[@]}"
+            echo
+            echo "**Dropped as merged upstream (${#dropped[@]})**"; list "${dropped[@]}"
+            echo
+            echo "**Not applied, starting at the first conflict (${#pending[@]})**"; list "${pending[@]}"
+            echo
+            echo "To finish (see README.md on the \`tooling\` branch):"
+            echo
+            if [ -n "$placeholder" ]; then
+              echo "- [ ] drop the empty placeholder commit \`$placeholder\`"
+            fi
+            echo "- [ ] apply any remaining patches, and drop their \`Upstream-PR:\` link if upstream merged them"
+            echo "- [ ] sign the series: \`git rebase --force-rebase -S $latest\`, then \`git push --force-with-lease\`"
+            echo "- [ ] after merging, tag \`$latest-emendo.1\` (signed) and bump Emendo's \`go.mod\`"
+          } > body.md
+
+          draft=()
+          [ ${#pending[@]} -gt 0 ] && draft=(--draft)
+          gh pr create "${draft[@]}" \
+            --base "emendo/$latest" --head "rebase/$latest" \
+            --title "Rebase the Emendo patch series onto $latest" \
+            --body-file body.md
