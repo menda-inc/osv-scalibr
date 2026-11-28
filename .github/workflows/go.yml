@@ -5,9 +5,10 @@ name: Go
 
 on:
   push:
-    branches: [ "main" ]
+    branches: [ "main", "emendo/**" ]
+    tags: [ "v*-emendo.*" ]
   pull_request:
-    branches: [ "main" ]
+    branches: [ "main", "emendo/**" ]
 
 # Restrict jobs in this workflow to have no permissions by default; permissions
 # should be granted per job as needed using a dedicated `permissions` block
