@@ -74,6 +74,6 @@ needs the `workflows` permission, which the built-in `GITHUB_TOKEN` cannot have.
 
 - App permissions, on this repository only: **Contents** read & write, **Pull requests** read & write,
   **Workflows** read & write.
-- Repository variable `FORK_BOT_APP_ID` and secret `FORK_BOT_PRIVATE_KEY`.
+- Repository variable `FORK_BOT_CLIENT_ID` (the App's client ID) and secret `FORK_BOT_PRIVATE_KEY`.
 - The App is a bypass actor on the `emendo branches` ruleset, so it can create `emendo/vX.Y.Z` at an upstream tag.
   It never pushes to an existing `emendo/*` branch. Treat its private key as part of Emendo's supply chain.
