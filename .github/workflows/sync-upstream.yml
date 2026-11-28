@@ -81,7 +81,9 @@ jobs:
             exit 1
           fi
           base_tag=${current#emendo/}
-          mapfile -t series < <(git rev-list --reverse "$base_tag..origin/$current")
+          # Pull requests into emendo/* are merged with merge commits; replay only
+          # the patches, since cherry-pick cannot apply a merge without -m.
+          mapfile -t series < <(git rev-list --reverse --no-merges "$base_tag..origin/$current")
 
           git switch --quiet -c "rebase/$latest" "$latest"
           applied=() dropped=() pending=()
