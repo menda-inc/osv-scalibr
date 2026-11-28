@@ -1,0 +1,20 @@
+{
+  "schema_version": "1.7.5",
+  "id": "SYNTH-npm-versions-list",
+  "summary": "Synthetic: affected versions given as an explicit list",
+  "details": "Test fixture, not a real advisory. Matches only the versions listed in affected[].versions.",
+  "modified": "2026-01-01T00:00:00Z",
+  "published": "2026-01-01T00:00:00Z",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "npm",
+        "name": "versions-list-lib"
+      },
+      "versions": [
+        "1.0.0",
+        "1.0.1"
+      ]
+    }
+  ]
+}

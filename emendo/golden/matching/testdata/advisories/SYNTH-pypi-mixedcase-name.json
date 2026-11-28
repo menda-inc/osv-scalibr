@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.7.5",
+  "id": "SYNTH-pypi-mixedcase-name",
+  "summary": "Synthetic: PyPI advisory name that is not PEP 503 normalised",
+  "details": "Test fixture, not a real advisory. The advisory spells the name Mixedcase-Probe while the package is Mixedcase_Probe; upstream normalises only the package side, so the two never match.",
+  "modified": "2026-01-01T00:00:00Z",
+  "published": "2026-01-01T00:00:00Z",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "PyPI",
+        "name": "Mixedcase-Probe"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "2.0.0"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

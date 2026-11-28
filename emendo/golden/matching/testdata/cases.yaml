@@ -1,0 +1,164 @@
+# Golden matching fixtures for the Emendo Scanner
+#
+# One case per (package, expected result) pair. The records live in
+# advisories/*.json: eleven fetched verbatim from api.osv.dev, plus five
+# synthetic ones (SYNTH-*) for the negative and defect cases.
+#
+# Used by: the matching spike (spike/osv-matching) and, from SPEC-001, the
+# Scanner's golden tests (SPEC-001 §15).
+#
+# Fields:
+#   id          stable case name, used in test output
+#   package     what is being matched
+#     ecosystem OSV ecosystem string, including any suffix (Debian:12)
+#     name      package name, as it appears in an SBOM (not normalised)
+#     version   installed version
+#     source    Debian/Ubuntu source package or Alpine origin package, when
+#               the binary package name differs from the advisory's name
+#   expect      advisory IDs that must match, as a sorted list. Empty means
+#               no advisory may match.
+#   undecided   true when no matcher can decide the pair because the ecosystem
+#               or the version is outside what semantic parses. Default false.
+#               A case passes when both expect and undecided match.
+#   diagnostic  true for the three cases where upstream OSV-SCALIBR v0.5.4 and
+#               the Emendo fork differ. They are not part of the "must pass"
+#               count; they document behaviour that SPEC-001 §7.3 requires.
+#   note        why the case exists
+
+# npm: SEMVER range with introduced/fixed
+- id: npm-affected
+  package: { ecosystem: npm, name: lodash, version: 4.17.20 }
+  expect: [GHSA-35jh-r3h4-6jhm]
+  note: below the fixed version
+- id: npm-fixed
+  package: { ecosystem: npm, name: lodash, version: 4.17.21 }
+  expect: []
+  note: at the fixed version
+- id: npm-last-affected
+  package: { ecosystem: npm, name: lodash.template, version: 4.5.0 }
+  expect: [GHSA-35jh-r3h4-6jhm]
+  note: last_affected is inclusive
+- id: npm-past-last-affected
+  package: { ecosystem: npm, name: lodash.template, version: 4.5.1 }
+  expect: []
+  note: one past last_affected
+
+# npm: affected[].versions list
+- id: npm-versions-list-listed
+  package: { ecosystem: npm, name: versions-list-lib, version: 1.0.1 }
+  expect: [SYNTH-npm-versions-list]
+  note: version appears in the versions list
+- id: npm-versions-list-unlisted
+  package: { ecosystem: npm, name: versions-list-lib, version: 1.0.2 }
+  expect: []
+  note: version absent from the versions list
+
+# PyPI: PEP 503 name normalisation
+- id: pypi-normalised-separators
+  package: { ecosystem: PyPI, name: Python_Multipart, version: 0.0.6 }
+  expect: [GHSA-2jv5-9r88-3w3p]
+  note: underscore and capitals normalise to python-multipart
+- id: pypi-normalised-separators-fixed
+  package: { ecosystem: PyPI, name: python-multipart, version: 0.0.7 }
+  expect: []
+  note: at the fixed version
+- id: pypi-case-only
+  package: { ecosystem: PyPI, name: DjangoRestFramework, version: 3.11.0 }
+  expect: [GHSA-2m8g-3cmr-wg3w]
+  note: case difference only
+
+# Maven: OSV names packages "group:artifact", and OSV-SCALIBR rebuilds that
+# from archive metadata
+- id: maven-affected
+  package: { ecosystem: Maven, name: "org.apache.logging.log4j:log4j-core", version: 2.14.1 }
+  expect: [GHSA-8489-44mv-ggj8]
+- id: maven-fixed
+  package: { ecosystem: Maven, name: "org.apache.logging.log4j:log4j-core", version: 2.17.1 }
+  expect: []
+
+# Go module
+- id: go-affected
+  package: { ecosystem: Go, name: golang.org/x/text, version: 0.3.6 }
+  expect: [GHSA-69ch-w2m2-3vjp]
+- id: go-fixed
+  package: { ecosystem: Go, name: golang.org/x/text, version: 0.3.8 }
+  expect: []
+
+# Go standard library: the toolchain package is named "go" in OSV and
+# "stdlib" to the matcher; the advisory has several ranges.
+- id: go-stdlib-affected
+  package: { ecosystem: Go, name: go, version: 1.19.0 }
+  expect: [GO-2022-0969]
+  note: multiple ranges in one advisory
+- id: go-stdlib-fixed
+  package: { ecosystem: Go, name: go, version: 1.19.1 }
+  expect: []
+- id: go-stdlib-partial-version
+  package: { ecosystem: Go, name: go, version: "1.19" }
+  expect: []
+  note: a bare minor is treated as 1.19.99, so it is past the fix
+
+# crates.io
+- id: cargo-affected
+  package: { ecosystem: crates.io, name: smallvec, version: 0.6.9 }
+  expect: [GHSA-66p5-j55p-32r9]
+- id: cargo-fixed
+  package: { ecosystem: crates.io, name: smallvec, version: 0.6.13 }
+  expect: []
+
+# Debian: ecosystem suffix, dpkg ordering, source package name
+- id: debian-affected
+  package: { ecosystem: "Debian:12", name: openssl, version: 1.1.1n-0+deb12u1 }
+  expect: [DEBIAN-CVE-2022-0778]
+- id: debian-fixed
+  package: { ecosystem: "Debian:12", name: openssl, version: 1.1.1n-1 }
+  expect: []
+- id: debian-source-name
+  package: { ecosystem: "Debian:12", name: libssl3, version: 1.1.1n-0+deb12u1, source: openssl }
+  expect: [DEBIAN-CVE-2022-0778]
+  note: binary package libssl3 comes from source package openssl
+- id: debian-epoch-affected
+  package: { ecosystem: "Debian:12", name: epochy, version: 1:1.0.0-1 }
+  expect: [SYNTH-debian-epoch]
+  note: epoch 1 is below the fix 2:1.0.0-1
+- id: debian-epoch-not-affected
+  package: { ecosystem: "Debian:12", name: epochy, version: 2:1.0.0-1 }
+  expect: []
+  note: epoch 2 sorts above epoch 1, so the version is at the fix
+
+# Alpine: origin package name, apk version ordering
+- id: alpine-affected
+  package: { ecosystem: "Alpine:v3.16", name: libssl3, version: 1.1.1q-r0, source: openssl }
+  expect: [ALPINE-CVE-2022-4304]
+- id: alpine-fixed
+  package: { ecosystem: "Alpine:v3.16", name: libssl3, version: 1.1.1t-r0, source: openssl }
+  expect: []
+
+# Ubuntu: source name, and the ":22.04" suffix against an advisory that
+# says "Ubuntu:22.04:LTS"
+- id: ubuntu-affected
+  package: { ecosystem: "Ubuntu:22.04", name: libssl3, version: 3.0.2-0ubuntu1.7, source: openssl }
+  expect: [UBUNTU-CVE-2022-4304]
+- id: ubuntu-fixed
+  package: { ecosystem: "Ubuntu:22.04", name: libssl3, version: 3.0.2-0ubuntu1.8, source: openssl }
+  expect: []
+
+# Diagnostic cases: these document where upstream OSV-SCALIBR v0.5.4 and the
+# Emendo fork differ. SPEC-001 §7.3 requires the fork's behaviour, so a matcher
+# that passes the 27 cases above but fails these is behaving like upstream.
+- id: git-range-before-ecosystem
+  package: { ecosystem: npm, name: git-first-lib, version: 1.0.0 }
+  expect: [SYNTH-git-range-first]
+  diagnostic: true
+  note: upstream returns "not affected" because it stops at the GIT range
+- id: pypi-advisory-name-not-normalised
+  package: { ecosystem: PyPI, name: Mixedcase_Probe, version: 1.0.0 }
+  expect: [SYNTH-pypi-mixedcase-name]
+  diagnostic: true
+  note: upstream normalises only the package side
+- id: unsupported-ecosystem
+  package: { ecosystem: "GitHub Actions", name: example/action, version: 1.5.0 }
+  expect: []
+  undecided: true
+  diagnostic: true
+  note: an ecosystem semantic cannot parse is undecided; upstream's predicate panics on it

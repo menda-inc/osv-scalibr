@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.7.5",
+  "id": "SYNTH-gha",
+  "summary": "Synthetic: advisory for an ecosystem the version parser does not support",
+  "details": "Test fixture, not a real advisory. OSV recognises GitHub Actions as an ecosystem, but OSV-SCALIBR's semantic package has no parser for it and upstream calls semantic.MustParse, which panics.",
+  "modified": "2026-01-01T00:00:00Z",
+  "published": "2026-01-01T00:00:00Z",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "GitHub Actions",
+        "name": "example/action"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "2.0.0"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

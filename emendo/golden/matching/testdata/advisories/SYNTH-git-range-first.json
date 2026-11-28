@@ -1,0 +1,41 @@
+{
+  "schema_version": "1.7.5",
+  "id": "SYNTH-git-range-first",
+  "summary": "Synthetic: a GIT range listed before the ECOSYSTEM range",
+  "details": "Test fixture, not a real advisory. Upstream OSV-SCALIBR stops evaluating at the first non-ECOSYSTEM/SEMVER range, so it misses the ECOSYSTEM range that follows and reports 1.0.0 as not affected.",
+  "modified": "2026-01-01T00:00:00Z",
+  "published": "2026-01-01T00:00:00Z",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "npm",
+        "name": "git-first-lib"
+      },
+      "ranges": [
+        {
+          "type": "GIT",
+          "repo": "https://github.com/example/git-first-lib",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "deadbeefdeadbeefdeadbeefdeadbeefdeadbeef"
+            }
+          ]
+        },
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "1.0.1"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
