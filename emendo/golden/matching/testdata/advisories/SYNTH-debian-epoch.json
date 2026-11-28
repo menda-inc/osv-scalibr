@@ -1,0 +1,29 @@
+{
+  "schema_version": "1.7.5",
+  "id": "SYNTH-debian-epoch",
+  "summary": "Synthetic: dpkg version with an epoch",
+  "details": "Test fixture, not a real advisory. The fixed version carries epoch 2, so 1:1.0.0-1 is affected and 2:1.0.0-1 is not: dpkg compares epochs first.",
+  "modified": "2026-01-01T00:00:00Z",
+  "published": "2026-01-01T00:00:00Z",
+  "affected": [
+    {
+      "package": {
+        "ecosystem": "Debian:12",
+        "name": "epochy"
+      },
+      "ranges": [
+        {
+          "type": "ECOSYSTEM",
+          "events": [
+            {
+              "introduced": "0"
+            },
+            {
+              "fixed": "2:1.0.0-1"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
